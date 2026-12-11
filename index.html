@@ -19,11 +19,74 @@ h1{font-size:30px;margin:7px 0}.sub{color:var(--muted);font-size:13px;margin:0 0
 .head{display:flex;justify-content:space-between;align-items:center;margin:25px 2px 13px}.head h2{font-size:18px;margin:0}.count{font-size:11px;color:var(--muted)}
 .search{width:100%;padding:14px 15px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--text);margin-bottom:11px;outline:none}.tools{display:flex;gap:9px;margin-bottom:13px}.add{flex:1;padding:14px;border:0;border-radius:14px;font-weight:700;background:linear-gradient(120deg,#ad5577,#672b46)}.filter{padding:0 16px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--muted)}#files{display:none}
 .list{display:grid;gap:8px}.track{display:flex;align-items:center;gap:11px;padding:11px;border:1px solid var(--line);border-radius:15px;background:var(--panel);min-width:0}.track.current{border-color:#bd648577;background:#392333}.thumb{width:45px;height:45px;flex:0 0 45px;border-radius:12px;background:linear-gradient(145deg,#77364f,#2a1c27);display:grid;place-items:center;font-size:19px}.info{flex:1;min-width:0}.name{font-size:13px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.meta{font-size:10px;color:var(--muted);margin-top:5px}.actions{display:flex}.mini{border:0;background:transparent;color:var(--muted);font-size:18px;padding:7px}.fav{color:#e28cac}.empty{padding:27px 15px;text-align:center;border:1px dashed #ffffff22;border-radius:15px;color:var(--muted);font-size:12px;line-height:1.7}.foot{text-align:center;color:#766a74;font-size:9px;letter-spacing:2px;margin:30px 0 5px}.toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;background:#30232d;border:1px solid var(--line);border-radius:30px;padding:11px 17px;font-size:12px;transition:.2s;pointer-events:none;white-space:nowrap}.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* CYBER ARCADE THEME */
+body{
+  background:
+    radial-gradient(ellipse at 12% 8%,rgba(255,0,153,.17),transparent 32%),
+    radial-gradient(ellipse at 88% 25%,rgba(0,225,255,.13),transparent 34%),
+    linear-gradient(180deg,#090711,#100b19 55%,#080810);
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+}
+.logo{letter-spacing:4px;text-shadow:0 0 14px #ff3ca6}
+.logo span{color:#ff56b5}
+.tag,.eyebrow{color:#8e9cae;letter-spacing:2.5px}
+h1,.head h2{letter-spacing:-.7px;text-shadow:0 0 15px #8e36ff55}
+.player{
+  border:1px solid rgba(255,62,178,.45);
+  background:linear-gradient(145deg,rgba(37,18,53,.98),rgba(12,13,28,.98));
+  box-shadow:0 0 0 1px rgba(0,225,255,.12),0 0 28px rgba(176,35,255,.16),0 22px 55px #0009;
+}
+.art{
+  background:#080711;
+  border:1px solid rgba(0,225,255,.45);
+  box-shadow:inset 0 0 30px #a000ff44,0 0 22px #ff36b544;
+}
+.art:before,.art:after{border-color:rgba(0,235,255,.23)}
+.cover-photo{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+  filter:saturate(1.22) contrast(1.08);opacity:.94;
+}
+.scanlines{
+  position:absolute;inset:0;pointer-events:none;z-index:2;
+  background:repeating-linear-gradient(to bottom,transparent 0px,rgba(0,0,0,.14) 2px,transparent 4px);
+  mix-blend-mode:multiply;
+}
+.game-tag{
+  position:absolute;z-index:3;left:12px;top:12px;padding:6px 9px;
+  color:#b9fbff;background:rgba(5,8,22,.72);border:1px solid #00eaff88;
+  font-size:9px;letter-spacing:2px;text-shadow:0 0 9px #00eaff;
+}
+.title{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.2px}
+.play{
+  background:linear-gradient(135deg,#ff36a8,#8b35ff);
+  box-shadow:0 0 18px #ff36a866,0 0 34px #8b35ff44;
+}
+.add{
+  background:linear-gradient(100deg,#a52cff,#ed2697);
+  box-shadow:0 0 17px #b72cff44;
+  letter-spacing:.4px;
+}
+.icon,.filter,.search,.track{
+  border-color:rgba(0,225,255,.18);
+}
+.track.current{
+  border-color:#ff4cb4;
+  box-shadow:inset 0 0 18px #ff2c9b18,0 0 13px #ff2c9b22;
+}
+.thumb{background:linear-gradient(145deg,#8b2cff,#ed2697);box-shadow:0 0 12px #a52cff44}
+.ctrl.active,.filter.active,.fav{color:#ff67c1!important;text-shadow:0 0 10px #ff39a8}
+.mini{font-family:inherit}
+.foot{color:#687c91}
+input[type=range]{accent-color:#ff4db4}
+.search:focus{border-color:#00eaff99;box-shadow:0 0 12px #00eaff22}
+@media(max-width:380px){.player{padding:13px}.art{border-radius:15px}}
+
 </style></head>
 <body><main class="app">
 <header class="top"><div><div class="logo">MY <span>MUSIC</span></div><div class="tag">YOUR PERSONAL PLAYER</div></div><button class="icon" id="shuffleTop" aria-label="Перемешать">⇄</button></header>
 <h1>Твоя музыка.</h1><p class="sub">Только то, что хочется слушать.</p>
-<section class="player"><div class="art"><div class="note">♫</div></div><div class="now"><div class="title" id="songTitle">Пока ничего не играет</div><div class="artist" id="songArtist">Добавь свою первую музыку</div></div>
+<section class="player"><div class="art"><img class="cover-photo" src="./cover.jpg" alt="Обложка MY MUSIC"><div class="scanlines"></div><div class="game-tag">PLAYER 01</div></div><div class="now"><div class="title" id="songTitle">Пока ничего не играет</div><div class="artist" id="songArtist">Добавь свою первую музыку</div></div>
 <div class="seek"><input id="progress" type="range" min="0" max="1000" value="0" aria-label="Перемотка"><div class="times"><span id="elapsed">0:00</span><span id="total">0:00</span></div></div>
 <div class="controls"><button class="ctrl" id="shuffle" aria-label="Случайный порядок">⇄</button><button class="ctrl" id="prev" aria-label="Предыдущий">|◀</button><button class="play" id="play" aria-label="Воспроизвести">▶</button><button class="ctrl" id="next" aria-label="Следующий">▶|</button><button class="ctrl" id="repeat" aria-label="Повтор">↻</button></div>
 <div class="volume">♫ <span>Громкость</span><input id="volume" type="range" min="0" max="1" step=".01" value=".85"></div></section>
