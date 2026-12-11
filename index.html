@@ -116,7 +116,12 @@ body{min-height:0;padding:env(safe-area-inset-top) 14px calc(8px + env(safe-area
 @media(max-height:620px){.art{aspect-ratio:1.35}.game-tag{font-size:8px;padding:4px 7px}.library-window{padding:10px}.library-window .head{margin-bottom:7px}.library-window .search{padding:9px 12px}.backup-tools{display:none}}
 
 /* THREE SCREEN PLAYER + LIBRARY + PLAYLISTS */
-.slides{width:300%}
+.deck{background:#0b0913;isolation:isolate;contain:paint}
+.slides{width:300%;background:#0b0913;backface-visibility:hidden;-webkit-backface-visibility:hidden;transform:translate3d(0,0,0)}
+.slide{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.shuffle-heart{display:inline-block;font-size:21px;line-height:1;filter:drop-shadow(0 0 7px rgba(90,220,255,.32))}
+#shuffleTop{color:#b9f5ff}
+
 .slide{width:33.333333%;flex:0 0 33.333333%}
 .page-indicator{gap:7px}
 .intro{display:none!important}
@@ -146,13 +151,13 @@ body{min-height:0;padding:env(safe-area-inset-top) 14px calc(8px + env(safe-area
 @media(max-height:700px){.top{padding-top:7px;padding-bottom:7px}.page-nav{height:40px;flex-basis:40px}}
 </style></head>
 <body><main class="app">
-<header class="top"><div><div class="logo">MY <span>MUSIC</span></div><div class="tag">YOUR PERSONAL PLAYER</div></div><button class="icon" id="shuffleTop" aria-label="Перемешать"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M16 3h5v5M21 3l-7 7M3 7h3c5 0 7 10 12 10h3M17 14l4 3-4 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 14l5 3-5 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></header>
+<header class="top"><div><div class="logo">MY <span>MUSIC</span></div><div class="tag">YOUR PERSONAL PLAYER</div></div><button class="icon" id="shuffleTop" aria-label="Перемешать"><span class="shuffle-heart" aria-hidden="true">🩵</span></button></header>
 
 <div class="deck" id="deck"><div class="slides" id="slides">
 <section class="slide player-slide" aria-label="Проигрыватель">
 <div class="art"><img class="cover-photo" src="./cover.jpg" alt="Обложка MY MUSIC"><div class="scanlines"></div><div class="game-tag">PLAYER 01</div></div><div class="now"><div class="title" id="songTitle">Пока ничего не играет</div><div class="artist" id="songArtist">Добавь свою первую музыку</div></div>
 <div class="seek"><input id="progress" type="range" min="0" max="1000" value="0" aria-label="Перемотка"><div class="times"><span id="elapsed">0:00</span><span id="total">0:00</span></div></div>
-<div class="controls"><button class="ctrl" id="shuffle" aria-label="Случайный порядок"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M16 3h5v5M21 3l-7 7M3 7h3c5 0 7 10 12 10h3M17 14l4 3-4 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 14l5 3-5 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="ctrl" id="prev" aria-label="Предыдущий">|◀</button><button class="play" id="play" aria-label="Воспроизвести">▶</button><button class="ctrl" id="next" aria-label="Следующий">▶|</button><button class="ctrl" id="repeat" aria-label="Повтор">↻</button></div>
+<div class="controls"><button class="ctrl" id="shuffle" aria-label="Случайный порядок"><span class="shuffle-heart" aria-hidden="true">🩵</span></button><button class="ctrl" id="prev" aria-label="Предыдущий">|◀</button><button class="play" id="play" aria-label="Воспроизвести">▶</button><button class="ctrl" id="next" aria-label="Следующий">▶|</button><button class="ctrl" id="repeat" aria-label="Повтор">↻</button></div>
 <div class="volume">♫ <span>Громкость</span><input id="volume" type="range" min="0" max="1" step=".01" value=".85"></div></section>
 <section class="slide library-slide" aria-label="Моя библиотека">
 <div class="library-window">
@@ -367,7 +372,7 @@ $('playPlaylist').onclick=async()=>{
 
 // Horizontal page navigation: the page stays still; only inner screens move.
 let page=0;
-function showPage(n){page=Math.max(0,Math.min(2,n));$('slides').style.transform=`translateX(-${page*33.333333}%)`;$('pagePrev').disabled=page===0;$('pageNext').disabled=page===2;['dot0','dot1','dot2'].forEach((id,i)=>$(id).classList.toggle('active',page===i));$('pageLabel').textContent=['01 / 03 · PLAYER','02 / 03 · LIBRARY','03 / 03 · PLAYLISTS'][page]}
+function showPage(n){page=Math.max(0,Math.min(2,n));$('slides').style.transform=`translate3d(-${page*33.333333}%,0,0)`;$('pagePrev').disabled=page===0;$('pageNext').disabled=page===2;['dot0','dot1','dot2'].forEach((id,i)=>$(id).classList.toggle('active',page===i));$('pageLabel').textContent=['01 / 03 · PLAYER','02 / 03 · LIBRARY','03 / 03 · PLAYLISTS'][page]}
 $('pagePrev').onclick=()=>showPage(page-1);$('pageNext').onclick=()=>showPage(page+1);
 let touchX=0,touchY=0;
 $('deck').addEventListener('touchstart',e=>{if(e.touches.length!==1)return;touchX=e.touches[0].clientX;touchY=e.touches[0].clientY},{passive:true});
