@@ -1,7 +1,5 @@
 {
   "name": "MY MUSIC",
-  "short_name": "MY MUSIC",
-  "description": "Твой личный музыкальный плеер",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
