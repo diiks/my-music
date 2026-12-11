@@ -124,8 +124,16 @@ body{min-height:0;padding:env(safe-area-inset-top) 14px calc(8px + env(safe-area
 <div class="seek"><input id="progress" type="range" min="0" max="1000" value="0" aria-label="Перемотка"><div class="times"><span id="elapsed">0:00</span><span id="total">0:00</span></div></div>
 <div class="controls"><button class="ctrl" id="shuffle" aria-label="Случайный порядок">⇆</button><button class="ctrl" id="prev" aria-label="Предыдущий">|◀</button><button class="play" id="play" aria-label="Воспроизвести">▶</button><button class="ctrl" id="next" aria-label="Следующий">▶|</button><button class="ctrl" id="repeat" aria-label="Повтор">↻</button></div>
 <div class="volume">♫ <span>Громкость</span><input id="volume" type="range" min="0" max="1" step=".01" value=".85"></div></section>
-<section class="slide library-slide" aria-label="Моя библиотека"><div class="library-window"><h2>Моя библиотека</h2><span class="count" id="count">0 треков</span></div><input class="search" id="search" type="search" placeholder="⌕  Найти трек..."><div class="tools"><button class="add" id="add">＋ Добавить музыку</button><button class="filter" id="favorites" aria-label="Избранное">♡</button></div><div class="backup-tools"><button class="backup-btn" id="backup">↓ Резервная копия</button><button class="backup-btn" id="restore">↑ Восстановить</button><input id="backupFile" type="file" accept=".json,application/json" hidden></div><input id="files" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg" multiple><div class="list" id="list"><div class="empty">Здесь пока пусто.<br>Нажми «Добавить музыку», чтобы загрузить песни.</div></div></section>
-</div></section>
+<section class="slide library-slide" aria-label="Моя библиотека">
+<div class="library-window">
+  <div class="head"><h2>Моя библиотека</h2><span class="count" id="count">0 треков</span></div>
+  <input class="search" id="search" type="search" placeholder="⌕  Найти трек...">
+  <div class="tools"><button class="add" id="add">＋ Добавить музыку</button><button class="filter" id="favorites" aria-label="Избранное">♡</button></div>
+  <div class="backup-tools"><button class="backup-btn" id="backup">↓ Резервная копия</button><button class="backup-btn" id="restore">↑ Восстановить</button><input id="backupFile" type="file" accept=".json,application/json" hidden></div>
+  <input id="files" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg" multiple>
+  <div class="list" id="list"><div class="empty">Здесь пока пусто.<br>Нажми «Добавить музыку», чтобы загрузить песни.</div></div>
+</div>
+</section>
 </div></div>
 <nav class="page-nav" aria-label="Переключение экранов">
 <button class="nav-arrow" id="pagePrev" aria-label="Экран проигрывателя">←</button>
@@ -144,13 +152,13 @@ const store=(mode='readonly')=>db.transaction(STORE,mode).objectStore(STORE);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const time=s=>Number.isFinite(s)?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'0:00';
 function render(){const n=tracks.length,m=n%10,k=n%100;$('count').textContent=n+' '+(m===1&&k!==11?'трек':m>=2&&m<=4&&!(k>=12&&k<=14)?'трека':'треков');const q=$('search').value.toLowerCase().trim(),a=tracks.filter(t=>(!favOnly||t.favorite)&&t.name.toLowerCase().includes(q));$('list').innerHTML=a.length?a.map(t=>`<div class="track ${t.id===current?'current':''}" data-track="${esc(t.id)}"><div class="thumb">♫</div><div class="info"><div class="name">${esc(t.name)}</div><div class="meta">В твоей библиотеке</div></div><div class="actions"><button class="mini ${t.favorite?'fav':''}" data-action="fav" data-id="${esc(t.id)}">${t.favorite?'♥':'♡'}</button><button class="mini" data-action="del" data-id="${esc(t.id)}">×</button></div></div>`).join(''):`<div class="empty">${tracks.length?'Ничего не найдено.':'Здесь пока пусто.<br>Добавь свою музыку.'}</div>`}
-async function refresh(){tracks=await req(store().getAll());tracks.sort((a,b)=>a.name.localeCompare(b.name,'ru'));render()}
+async function refresh(){tracks=await req(store().getAll());tracks.sort((a,b)=>(Number(b.addedAt)||0)-(Number(a.addedAt)||0)||a.name.localeCompare(b.name,'ru'));render()}
 function release(){if(url){URL.revokeObjectURL(url);url=null}}
 async function playTrack(id){const t=tracks.find(x=>x.id===id);if(!t)return;current=id;release();url=URL.createObjectURL(t.file);audio.src=url;$('songTitle').textContent=t.name;$('songArtist').textContent='MY MUSIC LIBRARY';$('progress').value=0;$('elapsed').textContent='0:00';$('total').textContent='0:00';render();try{await audio.play()}catch(e){say('Нажми ▶ для воспроизведения')}if('mediaSession'in navigator&&typeof MediaMetadata!=='undefined'){try{navigator.mediaSession.metadata=new MediaMetadata({title:t.name,artist:'MY MUSIC',album:'My Library'});navigator.mediaSession.setActionHandler('play',()=>audio.play());navigator.mediaSession.setActionHandler('pause',()=>audio.pause());navigator.mediaSession.setActionHandler('nexttrack',next);navigator.mediaSession.setActionHandler('previoustrack',previous)}catch(e){}}}
 async function next(){if(!tracks.length)return;if(shuffleOn&&tracks.length>1){const p=tracks.filter(t=>t.id!==current);return playTrack(p[Math.floor(Math.random()*p.length)].id)}const i=tracks.findIndex(t=>t.id===current);return playTrack(tracks[(i+1+tracks.length)%tracks.length].id)}
 async function previous(){if(!tracks.length)return;if(audio.currentTime>3){audio.currentTime=0;return}const i=tracks.findIndex(t=>t.id===current);return playTrack(tracks[(i-1+tracks.length)%tracks.length].id)}
 $('add').onclick=()=>$('files').click();
-$('files').onchange=async e=>{let added=0;try{for(const f of [...e.target.files]){if(!f.type.startsWith('audio/')&&!/\.(mp3|m4a|aac|wav|flac|ogg)$/i.test(f.name))continue;const id=crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random();await req(store('readwrite').put({id,name:f.name.replace(/\.[^.]+$/,''),file:f,favorite:false}));added++}await refresh();say(added?'Добавлено: '+added:'Аудиофайлы не найдены')}catch(err){console.error(err);say('Не удалось сохранить файлы')}e.target.value=''};
+$('files').onchange=async e=>{let added=0;try{const selected=[...e.target.files];const valid=selected.filter(f=>f.type.startsWith('audio/')||/\.(mp3|m4a|aac|wav|flac|ogg)$/i.test(f.name));const latest=Math.max(Date.now(),...tracks.map(t=>Number(t.addedAt)||0));for(let i=0;i<valid.length;i++){const f=valid[i];const id=crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random();await req(store('readwrite').put({id,name:f.name.replace(/\.[^.]+$/,''),file:f,favorite:false,addedAt:latest+valid.length-i}));added++}await refresh();say(added?'Добавлено наверх: '+added:'Аудиофайлы не найдены')}catch(err){console.error(err);say('Не удалось сохранить файлы')}e.target.value=''};
 $('list').onclick=async e=>{const b=e.target.closest('button[data-action]');if(b){const t=tracks.find(x=>x.id===b.dataset.id);if(!t)return;if(b.dataset.action==='fav'){t.favorite=!t.favorite;await req(store('readwrite').put(t));render()}else if(b.dataset.action==='del'){if(!confirm('Удалить трек из библиотеки?'))return;if(current===t.id){audio.pause();audio.removeAttribute('src');audio.load();current=null;release();$('songTitle').textContent='Пока ничего не играет';$('songArtist').textContent='Добавь свою первую музыку';$('progress').value=0;$('elapsed').textContent='0:00';$('total').textContent='0:00'}await req(store('readwrite').delete(t.id));await refresh()}return}const row=e.target.closest('[data-track]');if(row)playTrack(row.dataset.track)};
 $('search').oninput=render;$('favorites').onclick=()=>{favOnly=!favOnly;$('favorites').classList.toggle('active',favOnly);$('favorites').textContent=favOnly?'♥':'♡';render()};
 $('play').onclick=async()=>{if(!current){if(tracks.length)await playTrack(tracks[0].id)}else if(audio.paused){try{await audio.play()}catch(e){say('Не удалось воспроизвести')}}else audio.pause()};
@@ -188,7 +196,7 @@ $('backup').onclick=async()=>{
   try{
     const saved=[];
     for(const t of tracks){
-      saved.push({name:t.name,favorite:!!t.favorite,type:t.file.type||'audio/mpeg',data:bytesToBase64(await t.file.arrayBuffer())});
+      saved.push({name:t.name,favorite:!!t.favorite,addedAt:Number(t.addedAt)||0,type:t.file.type||'audio/mpeg',data:bytesToBase64(await t.file.arrayBuffer())});
     }
     const payload={format:'MY_MUSIC_BACKUP',version:1,createdAt:new Date().toISOString(),tracks:saved};
     const blob=new Blob([JSON.stringify(payload)],{type:'application/json'});
@@ -212,7 +220,7 @@ $('backupFile').onchange=async e=>{
       const bytes=base64ToBytes(item.data);
       const audioFile=new File([bytes],item.name+'.audio',{type:item.type||'audio/mpeg'});
       const id=(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random());
-      await req(store('readwrite').put({id,name:item.name,file:audioFile,favorite:!!item.favorite}));
+      await req(store('readwrite').put({id,name:item.name,file:audioFile,favorite:!!item.favorite,addedAt:Number(item.addedAt)||Date.now()+restored}));
       restored++;
     }
     await refresh();say('Восстановлено треков: '+restored);
