@@ -18,7 +18,7 @@ h1{font-size:30px;margin:7px 0}.sub{color:var(--muted);font-size:13px;margin:0 0
 .controls{display:flex;justify-content:center;align-items:center;gap:clamp(12px,4vw,24px);margin:16px 0 3px}.ctrl{border:0;background:transparent;font-size:20px;padding:8px}.active{color:#ee9fbc!important}.play{width:59px;height:59px;border:0;border-radius:50%;font-size:22px;background:linear-gradient(145deg,#d17c9c,#78334f);box-shadow:0 8px 24px #b44f773d}.volume{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;margin:13px 7px 0}.volume input{max-width:130px;margin-left:auto}
 .head{display:flex;justify-content:space-between;align-items:center;margin:25px 2px 13px}.head h2{font-size:18px;margin:0}.count{font-size:11px;color:var(--muted)}
 .search{width:100%;padding:14px 15px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--text);margin-bottom:11px;outline:none}.tools{display:flex;gap:9px;margin-bottom:13px}.add{flex:1;padding:14px;border:0;border-radius:14px;font-weight:700;background:linear-gradient(120deg,#ad5577,#672b46)}.filter{padding:0 16px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--muted)}#files{display:none}
-.list{display:grid;gap:8px}.track{display:flex;align-items:center;gap:11px;padding:11px;border:1px solid var(--line);border-radius:15px;background:var(--panel);min-width:0}.track.current{border-color:#bd648577;background:#392333}.thumb{width:45px;height:45px;flex:0 0 45px;border-radius:12px;background:linear-gradient(145deg,#77364f,#2a1c27);display:grid;place-items:center;font-size:19px}.info{flex:1;min-width:0}.name{font-size:13px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.meta{font-size:10px;color:var(--muted);margin-top:5px}.actions{display:flex}.mini{border:0;background:transparent;color:var(--muted);font-size:18px;padding:7px}.fav{color:#e28cac}.empty{padding:27px 15px;text-align:center;border:1px dashed #ffffff22;border-radius:15px;color:var(--muted);font-size:12px;line-height:1.7}.foot{text-align:center;color:#766a74;font-size:9px;letter-spacing:2px;margin:30px 0 5px}.toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;background:#30232d;border:1px solid var(--line);border-radius:30px;padding:11px 17px;font-size:12px;transition:.2s;pointer-events:none;white-space:nowrap}.toast.show{opacity:1;transform:translate(-50%,0)}
+.backup-tools{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:0 0 14px}.backup-btn{padding:11px 8px;border:1px solid rgba(0,225,255,.25);border-radius:12px;background:linear-gradient(120deg,rgba(26,20,42,.95),rgba(17,18,34,.95));color:#a9f7ff;font-size:11px;letter-spacing:.3px}.backup-btn:active{transform:scale(.98)}.list{display:grid;gap:8px}.track{display:flex;align-items:center;gap:11px;padding:11px;border:1px solid var(--line);border-radius:15px;background:var(--panel);min-width:0}.track.current{border-color:#bd648577;background:#392333}.thumb{width:45px;height:45px;flex:0 0 45px;border-radius:12px;background:linear-gradient(145deg,#77364f,#2a1c27);display:grid;place-items:center;font-size:19px}.info{flex:1;min-width:0}.name{font-size:13px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.meta{font-size:10px;color:var(--muted);margin-top:5px}.actions{display:flex}.mini{border:0;background:transparent;color:var(--muted);font-size:18px;padding:7px}.fav{color:#e28cac}.empty{padding:27px 15px;text-align:center;border:1px dashed #ffffff22;border-radius:15px;color:var(--muted);font-size:12px;line-height:1.7}.foot{text-align:center;color:#766a74;font-size:9px;letter-spacing:2px;margin:30px 0 5px}.toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;background:#30232d;border:1px solid var(--line);border-radius:30px;padding:11px 17px;font-size:12px;transition:.2s;pointer-events:none;white-space:nowrap}.toast.show{opacity:1;transform:translate(-50%,0)}
 
 /* CYBER ARCADE THEME */
 body{
@@ -82,15 +82,56 @@ input[type=range]{accent-color:#ff4db4}
 .search:focus{border-color:#00eaff99;box-shadow:0 0 12px #00eaff22}
 @media(max-width:380px){.player{padding:13px}.art{border-radius:15px}}
 
+
+/* TWO FIXED, SIDE-SWIPABLE SCREENS */
+html,body{height:100%;height:100dvh;overflow:hidden}
+body{min-height:0;padding:env(safe-area-inset-top) 14px calc(8px + env(safe-area-inset-bottom))}
+.app{height:100%;height:100dvh;max-height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+.top{flex:0 0 auto;padding:12px 2px 8px}.logo{font-size:19px}.icon{width:40px;height:40px}
+.intro{flex:0 0 auto}h1{font-size:clamp(23px,6vw,29px);margin:2px 0 3px}.sub{font-size:11px;margin:0 0 10px}
+.deck{flex:1 1 auto;min-height:0;overflow:hidden;position:relative;border-radius:24px;touch-action:pan-y}
+.slides{display:flex;width:200%;height:100%;transition:transform .32s cubic-bezier(.2,.75,.25,1);will-change:transform}
+.slide{width:50%;height:100%;min-width:0;min-height:0;overflow:hidden;padding:0 1px}
+.player-slide{display:flex;flex-direction:column}
+.player{height:100%;min-height:0;margin:0;padding:clamp(10px,2.7vw,16px);display:flex;flex-direction:column;justify-content:space-between;gap:clamp(5px,1.4vh,12px);overflow:hidden}
+.art{width:100%;height:auto;flex:1 1 auto;min-height:0;max-height:none;aspect-ratio:1.04;margin:0 auto}
+.now{flex:0 0 auto;padding:0 3px}.title{font-size:clamp(14px,4vw,18px)}.artist{font-size:11px}
+.seek{flex:0 0 auto;margin-top:0}.times{font-size:10px}
+.controls{flex:0 0 auto;gap:clamp(8px,3vw,20px);margin:0}.ctrl{font-size:19px;padding:7px}
+.play{width:clamp(54px,15vw,66px);height:clamp(54px,15vw,66px);flex:0 0 auto}
+.volume{flex:0 0 auto;margin:0 5px 2px;font-size:11px}.volume input{max-width:38%;margin-left:auto}
+.library-slide{padding:0}.library-window{height:100%;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:clamp(13px,3.5vw,19px);border:1px solid rgba(0,225,255,.25);border-radius:24px;background:linear-gradient(145deg,rgba(26,17,39,.98),rgba(9,11,24,.98));box-shadow:inset 0 0 24px #a52cff18,0 0 26px #8b35ff18}
+.library-window .head{margin:0 1px 12px;flex:0 0 auto}.library-window .search{flex:0 0 auto;margin-bottom:9px;padding:12px 14px}
+.library-window .tools{flex:0 0 auto;margin-bottom:9px}.library-window .add{padding:12px 8px;font-size:13px}
+.library-window .filter{min-width:48px}.library-window .backup-tools{flex:0 0 auto;margin-bottom:10px}
+.library-window .backup-btn{padding:9px 5px;font-size:10px}.library-window #files{display:none}
+.library-window .list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;align-content:start;padding:1px 3px 4px 1px;scrollbar-width:thin;touch-action:pan-y}
+.library-window .track{flex:0 0 auto}.library-window .empty{margin:auto 0}
+.page-nav{height:48px;flex:0 0 48px;display:flex;align-items:center;justify-content:space-between;padding:3px 5px 0}
+.nav-arrow{width:42px;height:38px;border:1px solid rgba(0,225,255,.25);border-radius:13px;background:linear-gradient(135deg,#25132f,#111323);color:#e9d8f5;font-size:25px;box-shadow:0 0 14px #a52cff22}
+.nav-arrow:disabled{opacity:.35}.page-indicator{display:flex;align-items:center;gap:7px;color:#8e9cae;font-size:9px;letter-spacing:1.7px}
+.page-dot{width:6px;height:6px;border-radius:50%;background:#45505e}.page-dot.active{background:#ff56b5;box-shadow:0 0 9px #ff36a8}
+.foot{display:none}
+@media(max-height:700px){.top{padding-top:7px;padding-bottom:5px}.sub{margin-bottom:6px}.page-nav{height:40px;flex-basis:40px}.player{padding:9px;gap:5px}.volume{margin-top:0}}
+@media(max-height:620px){.art{aspect-ratio:1.35}.game-tag{font-size:8px;padding:4px 7px}.library-window{padding:10px}.library-window .head{margin-bottom:7px}.library-window .search{padding:9px 12px}.backup-tools{display:none}}
 </style></head>
 <body><main class="app">
-<header class="top"><div><div class="logo">MY <span>MUSIC</span></div><div class="tag">YOUR PERSONAL PLAYER</div></div><button class="icon" id="shuffleTop" aria-label="Перемешать">⇄</button></header>
-<h1>🩷PLAY🩷</h1><p class="sub">for you</p>
-<section class="player"><div class="art"><img class="cover-photo" src="./cover.jpg" alt="Обложка MY MUSIC"><div class="scanlines"></div><div class="game-tag">PLAYER 01</div></div><div class="now"><div class="title" id="songTitle">Пока ничего не играет</div><div class="artist" id="songArtist">Добавь свою первую музыку</div></div>
+<header class="top"><div><div class="logo">MY <span>MUSIC</span></div><div class="tag">YOUR PERSONAL PLAYER</div></div><button class="icon" id="shuffleTop" aria-label="Перемешать">⇆</button></header>
+<div class="intro"><h1>Твоя музыка.</h1><p class="sub">Только то, что хочется слушать.</p></div>
+<div class="deck" id="deck"><div class="slides" id="slides">
+<section class="slide player-slide" aria-label="Проигрыватель">
+<div class="art"><img class="cover-photo" src="./cover.jpg" alt="Обложка MY MUSIC"><div class="scanlines"></div><div class="game-tag">PLAYER 01</div></div><div class="now"><div class="title" id="songTitle">Пока ничего не играет</div><div class="artist" id="songArtist">Добавь свою первую музыку</div></div>
 <div class="seek"><input id="progress" type="range" min="0" max="1000" value="0" aria-label="Перемотка"><div class="times"><span id="elapsed">0:00</span><span id="total">0:00</span></div></div>
-<div class="controls"><button class="ctrl" id="shuffle" aria-label="Случайный порядок">⇄</button><button class="ctrl" id="prev" aria-label="Предыдущий">|◀</button><button class="play" id="play" aria-label="Воспроизвести">▶</button><button class="ctrl" id="next" aria-label="Следующий">▶|</button><button class="ctrl" id="repeat" aria-label="Повтор">↻</button></div>
+<div class="controls"><button class="ctrl" id="shuffle" aria-label="Случайный порядок">⇆</button><button class="ctrl" id="prev" aria-label="Предыдущий">|◀</button><button class="play" id="play" aria-label="Воспроизвести">▶</button><button class="ctrl" id="next" aria-label="Следующий">▶|</button><button class="ctrl" id="repeat" aria-label="Повтор">↻</button></div>
 <div class="volume">♫ <span>Громкость</span><input id="volume" type="range" min="0" max="1" step=".01" value=".85"></div></section>
-<section><div class="head"><h2>Моя библиотека</h2><span class="count" id="count">0 треков</span></div><input class="search" id="search" type="search" placeholder="⌕  Найти трек..."><div class="tools"><button class="add" id="add">＋ Добавить музыку</button><button class="filter" id="favorites" aria-label="Избранное">♡</button></div><input id="files" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg" multiple><div class="list" id="list"><div class="empty">Здесь пока пусто.<br>Нажми «Добавить музыку», чтобы загрузить песни.</div></div></section>
+<section class="slide library-slide" aria-label="Моя библиотека"><div class="library-window"><h2>Моя библиотека</h2><span class="count" id="count">0 треков</span></div><input class="search" id="search" type="search" placeholder="⌕  Найти трек..."><div class="tools"><button class="add" id="add">＋ Добавить музыку</button><button class="filter" id="favorites" aria-label="Избранное">♡</button></div><div class="backup-tools"><button class="backup-btn" id="backup">↓ Резервная копия</button><button class="backup-btn" id="restore">↑ Восстановить</button><input id="backupFile" type="file" accept=".json,application/json" hidden></div><input id="files" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg" multiple><div class="list" id="list"><div class="empty">Здесь пока пусто.<br>Нажми «Добавить музыку», чтобы загрузить песни.</div></div></section>
+</div></section>
+</div></div>
+<nav class="page-nav" aria-label="Переключение экранов">
+<button class="nav-arrow" id="pagePrev" aria-label="Экран проигрывателя">←</button>
+<div class="page-indicator"><span class="page-dot active" id="dot0"></span><span class="page-dot" id="dot1"></span><span id="pageLabel">01 / 02 · PLAYER</span></div>
+<button class="nav-arrow" id="pageNext" aria-label="Экран библиотеки">→</button>
+</nav>
 <footer class="foot">MY MUSIC · MADE FOR YOU</footer></main><div class="toast" id="toast"></div><audio id="audio" preload="metadata"></audio>
 <script>
 (()=>{'use strict';
@@ -117,7 +158,78 @@ audio.onplay=()=>$('play').textContent='Ⅱ';audio.onpause=()=>$('play').textCon
 $('progress').oninput=()=>{if(audio.duration>0)audio.currentTime=$('progress').value/1000*audio.duration};$('volume').oninput=e=>audio.volume=Number(e.target.value);
 function toggleShuffle(){shuffleOn=!shuffleOn;$('shuffle').classList.toggle('active',shuffleOn);$('shuffleTop').classList.toggle('active',shuffleOn);say(shuffleOn?'Перемешивание включено':'Перемешивание выключено')}
 $('shuffle').onclick=toggleShuffle;$('shuffleTop').onclick=toggleShuffle;$('prev').onclick=previous;$('next').onclick=next;$('repeat').onclick=()=>{repeatOn=!repeatOn;$('repeat').classList.toggle('active',repeatOn);say(repeatOn?'Повтор включён':'Повтор выключен')};
-open().then(async d=>{db=d;await refresh()}).catch(e=>{console.error(e);$('list').innerHTML='<div class="empty">Не удалось открыть хранилище. Открой сайт по HTTPS в Safari.</div>'});
+
+// Ask iOS/Safari to protect this site's local storage from automatic cleanup.
+async function requestPersistentStorage(){
+  if(!navigator.storage || !navigator.storage.persist){
+    say('Браузер не поддерживает постоянное хранилище');
+    return;
+  }
+  try{
+    const already = await navigator.storage.persisted();
+    const granted = already || await navigator.storage.persist();
+    say(granted ? 'Постоянное хранение включено' : 'Safari не подтвердил постоянное хранение');
+  }catch(e){say('Не удалось запросить защиту хранилища')}
+}
+function bytesToBase64(buffer){
+  const bytes=new Uint8Array(buffer);let binary='';
+  const chunk=0x8000;
+  for(let i=0;i<bytes.length;i+=chunk)binary+=String.fromCharCode(...bytes.subarray(i,i+chunk));
+  return btoa(binary);
+}
+function base64ToBytes(value){
+  const binary=atob(value),bytes=new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+  return bytes;
+}
+$('backup').onclick=async()=>{
+  if(!tracks.length){say('В библиотеке пока нет музыки');return}
+  const button=$('backup');button.disabled=true;button.textContent='Создаю копию…';
+  try{
+    const saved=[];
+    for(const t of tracks){
+      saved.push({name:t.name,favorite:!!t.favorite,type:t.file.type||'audio/mpeg',data:bytesToBase64(await t.file.arrayBuffer())});
+    }
+    const payload={format:'MY_MUSIC_BACKUP',version:1,createdAt:new Date().toISOString(),tracks:saved};
+    const blob=new Blob([JSON.stringify(payload)],{type:'application/json'});
+    const link=document.createElement('a'),objectURL=URL.createObjectURL(blob);
+    link.href=objectURL;link.download='MY_MUSIC_backup_'+new Date().toISOString().slice(0,10)+'.json';
+    document.body.appendChild(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(objectURL),30000);
+    say('Резервная копия подготовлена');
+  }catch(e){console.error(e);say('Не удалось создать копию — попробуй меньше файлов за раз')}
+  finally{button.disabled=false;button.textContent='↓ Резервная копия'}
+};
+$('restore').onclick=()=>$('backupFile').click();
+$('backupFile').onchange=async e=>{
+  const file=e.target.files&&e.target.files[0];if(!file)return;
+  try{
+    const payload=JSON.parse(await file.text());
+    if(payload.format!=='MY_MUSIC_BACKUP'||!Array.isArray(payload.tracks))throw new Error('Invalid backup');
+    let restored=0;
+    for(const item of payload.tracks){
+      if(typeof item.name!=='string'||typeof item.data!=='string')continue;
+      const bytes=base64ToBytes(item.data);
+      const audioFile=new File([bytes],item.name+'.audio',{type:item.type||'audio/mpeg'});
+      const id=(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random());
+      await req(store('readwrite').put({id,name:item.name,file:audioFile,favorite:!!item.favorite}));
+      restored++;
+    }
+    await refresh();say('Восстановлено треков: '+restored);
+  }catch(err){console.error(err);say('Не удалось прочитать эту резервную копию')}
+  e.target.value='';
+};
+
+
+// Horizontal page navigation: the page stays still; only inner screens move.
+let page=0;
+function showPage(n){page=Math.max(0,Math.min(1,n));$('slides').style.transform=`translateX(-${page*50}%)`;$('pagePrev').disabled=page===0;$('pageNext').disabled=page===1;$('dot0').classList.toggle('active',page===0);$('dot1').classList.toggle('active',page===1);$('pageLabel').textContent=page===0?'01 / 02 · PLAYER':'02 / 02 · LIBRARY'}
+$('pagePrev').onclick=()=>showPage(0);$('pageNext').onclick=()=>showPage(1);
+let touchX=0,touchY=0;
+$('deck').addEventListener('touchstart',e=>{if(e.touches.length!==1)return;touchX=e.touches[0].clientX;touchY=e.touches[0].clientY},{passive:true});
+$('deck').addEventListener('touchend',e=>{if(!e.changedTouches.length)return;const dx=e.changedTouches[0].clientX-touchX,dy=e.changedTouches[0].clientY-touchY;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.25)showPage(page+(dx<0?1:-1))},{passive:true});
+showPage(0);
+open().then(async d=>{db=d;await refresh();await requestPersistentStorage()}).catch(e=>{console.error(e);$('list').innerHTML='<div class="empty">Не удалось открыть хранилище. Открой сайт по HTTPS в Safari.</div>'});
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(console.error));
 })();
 </script></body></html>
