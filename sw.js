@@ -1,5 +1,5 @@
-const CACHE = "my-music-shell-v2";
-const FILES = ["./", "./index.html", "./manifest.json"];
+const CACHE = "my-music-shell-v3";
+const FILES = ["./", "./index.html", "./manifest.json", "./cover.jpg"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)));
   self.skipWaiting();
