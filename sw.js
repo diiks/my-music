@@ -1,53 +1,9 @@
-const CACHE = 'my-music-offline-v7';
+const CACHE = 'my-music-shell-v8';
 const SHELL = ['./', './index.html', './manifest.json', './cover.jpg'];
-
-self.addEventListener('install', event => {
-  event.waitUntil((async () => {
-    const cache = await caches.open(CACHE);
-    await cache.addAll(SHELL);
-    await self.skipWaiting();
-  })());
-});
-
-self.addEventListener('activate', event => {
-  event.waitUntil((async () => {
-    const keys = await caches.keys();
-    await Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key)));
-    await self.clients.claim();
-  })());
-});
-
+self.addEventListener('install', event => event.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(SHELL);await self.skipWaiting()})()));
+self.addEventListener('activate', event => event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)));await self.clients.claim()})()));
 self.addEventListener('fetch', event => {
-  const request = event.request;
-  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
-
-  // Keep the installed player shell available without a network connection.
-  if (request.mode === 'navigate') {
-    event.respondWith((async () => {
-      try {
-        const response = await fetch(request);
-        const cache = await caches.open(CACHE);
-        cache.put('./index.html', response.clone());
-        return response;
-      } catch (_) {
-        return (await caches.match('./index.html')) || (await caches.match('./'));
-      }
-    })());
-    return;
-  }
-
-  event.respondWith((async () => {
-    const cached = await caches.match(request);
-    if (cached) return cached;
-    try {
-      const response = await fetch(request);
-      if (response && response.ok) {
-        const cache = await caches.open(CACHE);
-        cache.put(request, response.clone());
-      }
-      return response;
-    } catch (_) {
-      return cached || Response.error();
-    }
-  })());
+ const r=event.request;if(r.method!=='GET'||new URL(r.url).origin!==self.location.origin)return;
+ if(r.mode==='navigate'){event.respondWith((async()=>{try{const x=await fetch(r);(await caches.open(CACHE)).put('./index.html',x.clone());return x}catch(e){return (await caches.match('./index.html'))||(await caches.match('./'))}})());return}
+ event.respondWith((async()=>{const c=await caches.match(r);if(c)return c;try{const x=await fetch(r);if(x&&x.ok)(await caches.open(CACHE)).put(r,x.clone());return x}catch(e){return c||Response.error()}})());
 });
