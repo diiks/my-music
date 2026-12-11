@@ -1,0 +1,12 @@
+
+{
+  "name": "MY MUSIC",
+  "short_name": "MY MUSIC",
+  "description": "Your personal music player",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#100d10",
+  "theme_color": "#100d10",
+  "orientation": "portrait"
+}
