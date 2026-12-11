@@ -1,12 +1,11 @@
-
 {
   "name": "MY MUSIC",
   "short_name": "MY MUSIC",
-  "description": "Your personal music player",
-  "start_url": "./index.html",
+  "description": "Твой личный музыкальный плеер",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#100d10",
-  "theme_color": "#100d10",
+  "background_color": "#100d12",
+  "theme_color": "#100d12",
   "orientation": "portrait"
 }
