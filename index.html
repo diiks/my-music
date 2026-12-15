@@ -584,8 +584,9 @@ function putRecord(storeName,record){
  return new Promise((resolve,reject)=>{
   const transaction=db.transaction(storeName,'readwrite');
   const request=transaction.objectStore(storeName).put(record);
-  request.onsuccess=()=>resolve(request.result);
-  request.onerror=()=>reject(request.error);
+  transaction.oncomplete=()=>resolve(request.result);
+  transaction.onerror=()=>reject(transaction.error||new Error('IndexedDB write failed'));
+  transaction.onabort=()=>reject(transaction.error||new Error('IndexedDB write aborted'));
  });
 }
 
@@ -599,7 +600,7 @@ function deleteRecord(storeName,id){
 }
 
 const esc=value=>String(value).replace(/[&<>"']/g,char=>({
- '&':'&','<':'<','>':'>','"':'"',"'":'''
+ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
 })[char]);
 
 function getMimeType(filename,fallback=''){
@@ -624,7 +625,7 @@ function makeBlob(track){
  const data=track.audioData||track.file;
  if(!data)throw new Error('Аудиоданные отсутствуют');
  const mime=getMimeType(track.fileName||track.name+'.mp3',track.mimeType||'audio/mpeg');
- return new Blob([data],{type:mime});
+return data instanceof Blob?data:new Blob([data],{type:mime});
 }
 
 async function fingerprint(data){
@@ -640,7 +641,7 @@ async function migrateOldTracks(){
  const all=await getAll(STORE);
  for(const track of all){
   if(!track)continue;
-  if(track.audioData instanceof ArrayBuffer)continue;
+if(track.audioData instanceof ArrayBuffer||track.audioData instanceof Blob)continue;
   const oldData=track.audioData||track.file;
   if(!oldData)continue;
   try{
@@ -780,24 +781,34 @@ async function previous(){
 /* ДОБАВЛЕНИЕ МУЗЫКИ */
 $('add').onclick=()=>$('files').click();
 $('files').onchange=async event=>{
- const selected=[...event.target.files];let added=0;let duplicates=0;
+ const selected=[...event.target.files];let added=0;let duplicates=0;let failed=0;
  try{
   const valid=selected.filter(file=>file.type.startsWith('audio/')||/\.(mp3|m4a|aac|wav|flac|ogg|opus|weba|webm)$/i.test(file.name));
   const known=new Set(tracks.map(track=>track.hash).filter(Boolean));
   const latest=Math.max(Date.now(),...tracks.map(track=>Number(track.addedAt)||0));
+  if(!valid.length){say('Аудиофайлы не найдены');event.target.value='';return}
   for(let i=0;i<valid.length;i++){
-   const file=valid[i];const buffer=await file.arrayBuffer();const hash=await fingerprint(buffer);
-   if(known.has(hash)){duplicates++;continue}
-   known.add(hash);
-   const id=crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random();
-   const mime=getMimeType(file.name,file.type||'audio/mpeg');
-   const record={id,name:file.name.replace(/\.[^.]+$/,''),audioData:buffer,fileName:file.name,mimeType:mime,hash,favorite:false,addedAt:latest+valid.length-i};
-   await putRecord(STORE,record);added++;
+   const file=valid[i];
+   try{
+    if(!file.size)throw new Error('Empty audio file');
+    const hash=await fingerprint(file);
+    if(known.has(hash)){duplicates++;continue}
+    known.add(hash);
+    const id=crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random();
+    const mime=getMimeType(file.name,file.type||'audio/mpeg');
+    const audioBlob=file.slice(0,file.size,mime);
+    const record={id,name:file.name.replace(/\.[^.]+$/,''),audioData:audioBlob,fileName:file.name,mimeType:mime,hash,favorite:false,addedAt:latest+valid.length-i};
+    await putRecord(STORE,record);added++;
+   }catch(fileError){
+    failed++;console.error('Could not import:',file.name,fileError);
+   }
   }
   await refresh();
-  if(added)say(duplicates?`Добавлено: ${added}. Повторов пропущено: ${duplicates}`:`Добавлено наверх: ${added}`);
-  else say(duplicates?'Такие треки уже есть — повторы пропущены':'Аудиофайлы не найдены');
- }catch(error){console.error('Import error:',error);say('Не удалось сохранить файлы. Попробуй добавить меньше песен.')}
+  let message='Добавлено: '+added;
+  if(duplicates)message+=' · повторов: '+duplicates;
+  if(failed)message+=' · ошибок: '+failed+' (возможно, закончилось место в хранилище)';
+  say(message);
+ }catch(error){console.error('Import error:',error);say('Не удалось импортировать файлы. Проверь доступное место в хранилище браузера.')}
  event.target.value='';
 };
 
