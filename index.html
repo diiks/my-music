@@ -39,7 +39,7 @@ body{
 button,input{font:inherit}
 button{color:inherit;cursor:pointer}
 .app{
- width:min(100%,560px);height:100%;max-height:100%;
+ width:min(100%,560px);height:100%;height:100dvh;max-height:100dvh;
  margin:auto;display:flex;flex-direction:column;overflow:hidden;
 }
 .top{
@@ -565,11 +565,7 @@ function openDB(){
    if(!database.objectStoreNames.contains(STORE))database.createObjectStore(STORE,{keyPath:'id'});
    if(!database.objectStoreNames.contains(PLAYLISTS))database.createObjectStore(PLAYLISTS,{keyPath:'id'});
   };
-  request.onsuccess=()=>{
-   const database=request.result;
-   database.onversionchange=()=>database.close();
-   resolve(database);
-  };
+  request.onsuccess=()=>resolve(request.result);
   request.onerror=()=>reject(request.error);
   request.onblocked=()=>reject(new Error('Database upgrade blocked'));
  });
@@ -577,44 +573,28 @@ function openDB(){
 
 function getAll(storeName){
  return new Promise((resolve,reject)=>{
-  let result=[];
-  let transaction;
-  try{
-   transaction=db.transaction(storeName,'readonly');
-   const request=transaction.objectStore(storeName).getAll();
-   request.onsuccess=()=>{result=request.result||[]};
-   request.onerror=()=>reject(request.error||new Error('IndexedDB read failed'));
-   transaction.oncomplete=()=>resolve(result);
-   transaction.onerror=()=>reject(transaction.error||new Error('IndexedDB transaction failed'));
-   transaction.onabort=()=>reject(transaction.error||new Error('IndexedDB transaction aborted'));
-  }catch(error){reject(error)}
+  const transaction=db.transaction(storeName,'readonly');
+  const request=transaction.objectStore(storeName).getAll();
+  request.onsuccess=()=>resolve(request.result||[]);
+  request.onerror=()=>reject(request.error);
  });
 }
+
 function putRecord(storeName,record){
  return new Promise((resolve,reject)=>{
-  let transaction;
-  let result;
-  try{
-   transaction=db.transaction(storeName,'readwrite');
-   const request=transaction.objectStore(storeName).put(record);
-   request.onsuccess=()=>{result=request.result};
-   request.onerror=()=>reject(request.error||new Error('IndexedDB write failed'));
-   transaction.oncomplete=()=>resolve(result);
-   transaction.onerror=()=>reject(transaction.error||new Error('IndexedDB transaction failed'));
-   transaction.onabort=()=>reject(transaction.error||new Error('IndexedDB transaction aborted'));
-  }catch(error){reject(error)}
+  const transaction=db.transaction(storeName,'readwrite');
+  const request=transaction.objectStore(storeName).put(record);
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error);
  });
 }
+
 function deleteRecord(storeName,id){
  return new Promise((resolve,reject)=>{
-  let transaction;
-  try{
-   transaction=db.transaction(storeName,'readwrite');
-   transaction.objectStore(storeName).delete(id);
-   transaction.oncomplete=()=>resolve();
-   transaction.onerror=()=>reject(transaction.error||new Error('IndexedDB delete failed'));
-   transaction.onabort=()=>reject(transaction.error||new Error('IndexedDB delete aborted'));
-  }catch(error){reject(error)}
+  const transaction=db.transaction(storeName,'readwrite');
+  const request=transaction.objectStore(storeName).delete(id);
+  request.onsuccess=()=>resolve();
+  request.onerror=()=>reject(request.error);
  });
 }
 
@@ -653,14 +633,7 @@ async function fingerprint(data){
   const digest=await crypto.subtle.digest('SHA-256',buffer);
   return [...new Uint8Array(digest)].map(byte=>byte.toString(16).padStart(2,'0')).join('');
  }
- // Детерминированный запасной отпечаток, если Web Crypto недоступен.
- const bytes=new Uint8Array(buffer);
- let hash1=0x811c9dc5,hash2=0x01000193;
- for(let i=0;i<bytes.length;i++){
-  hash1=Math.imul(hash1^bytes[i],0x01000193);
-  hash2=Math.imul(hash2+bytes[i]+i,0x85ebca6b);
- }
- return `${buffer.byteLength}:${(hash1>>>0).toString(16)}${(hash2>>>0).toString(16)}`;
+ return `${buffer.byteLength}:${Date.now()}`;
 }
 
 async function migrateOldTracks(){
@@ -794,59 +767,37 @@ async function next(){
   return playTrack(chosen.id);
  }
  const index=queue.findIndex(track=>track.id===current);
- if(index<0)return playTrack(queue[0].id);
- return playTrack(queue[(index+1)%queue.length].id);
+ return playTrack(queue[(index+1+queue.length)%queue.length].id);
 }
 async function previous(){
  const queue=queueIds?queueIds.map(id=>tracks.find(track=>track.id===id)).filter(Boolean):tracks;
  if(!queue.length)return;
  if(audio.currentTime>3){audio.currentTime=0;return}
  const index=queue.findIndex(track=>track.id===current);
- if(index<0)return playTrack(queue[0].id);
  return playTrack(queue[(index-1+queue.length)%queue.length].id);
 }
 
 /* ДОБАВЛЕНИЕ МУЗЫКИ */
 $('add').onclick=()=>$('files').click();
 $('files').onchange=async event=>{
- const selected=[...event.target.files];let added=0;let duplicates=0;let failed=0;
+ const selected=[...event.target.files];let added=0;let duplicates=0;
  try{
-  const valid=selected.filter(file=>(file.type||'').startsWith('audio/')||/\.(mp3|m4a|aac|wav|flac|ogg|opus|weba|webm)$/i.test(file.name));
+  const valid=selected.filter(file=>file.type.startsWith('audio/')||/\.(mp3|m4a|aac|wav|flac|ogg|opus|weba|webm)$/i.test(file.name));
   const known=new Set(tracks.map(track=>track.hash).filter(Boolean));
   const latest=Math.max(Date.now(),...tracks.map(track=>Number(track.addedAt)||0));
   for(let i=0;i<valid.length;i++){
-   const file=valid[i];
-   try{
-    const buffer=await file.arrayBuffer();
-    if(!buffer.byteLength)throw new Error('Empty audio file');
-    const hash=await fingerprint(buffer);
-    if(known.has(hash)){duplicates++;continue}
-    const id=crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random();
-    const mime=getMimeType(file.name,file.type||'audio/mpeg');
-    const record={id,name:file.name.replace(/\.[^.]+$/,''),audioData:buffer,fileName:file.name,mimeType:mime,hash,favorite:false,addedAt:latest+valid.length-i};
-    await putRecord(STORE,record);
-    known.add(hash);added++;
-   }catch(fileError){
-    failed++;console.error('Could not import:',file.name,fileError);
-    if(fileError&&(/quota/i.test(fileError.name||'')||/quota/i.test(fileError.message||''))){
-     say('Не хватает места в хранилище. Добавь меньше файлов или освободи память.');
-     break;
-    }
-   }
+   const file=valid[i];const buffer=await file.arrayBuffer();const hash=await fingerprint(buffer);
+   if(known.has(hash)){duplicates++;continue}
+   known.add(hash);
+   const id=crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random();
+   const mime=getMimeType(file.name,file.type||'audio/mpeg');
+   const record={id,name:file.name.replace(/\.[^.]+$/,''),audioData:buffer,fileName:file.name,mimeType:mime,hash,favorite:false,addedAt:latest+valid.length-i};
+   await putRecord(STORE,record);added++;
   }
   await refresh();
-  if(added||duplicates||failed){
-   const parts=[];
-   if(added)parts.push('Добавлено: '+added);
-   if(duplicates)parts.push('Повторов: '+duplicates);
-   if(failed)parts.push('Ошибок: '+failed);
-   say(parts.join(' · '));
-  }else say('Аудиофайлы не найдены');
- }catch(error){
-  console.error('Import error:',error);
-  say('Не удалось сохранить файлы. Попробуй добавить меньше песен.');
-  try{await refresh()}catch(refreshError){console.error(refreshError)}
- }
+  if(added)say(duplicates?`Добавлено: ${added}. Повторов пропущено: ${duplicates}`:`Добавлено наверх: ${added}`);
+  else say(duplicates?'Такие треки уже есть — повторы пропущены':'Аудиофайлы не найдены');
+ }catch(error){console.error('Import error:',error);say('Не удалось сохранить файлы. Попробуй добавить меньше песен.')}
  event.target.value='';
 };
 
@@ -887,17 +838,8 @@ audio.ontimeupdate=()=>{
 };
 audio.onloadedmetadata=()=>{$('total').textContent=time(audio.duration)};
 audio.onended=()=>{
- if(repeatOn){audio.currentTime=0;audio.play().catch(console.error);return}
- const queue=queueIds?
-  queueIds.map(id=>tracks.find(track=>track.id===id)).filter(Boolean):tracks;
- if(!queue.length)return;
- if(shuffleOn&&queue.length>1){next();return}
- const index=queue.findIndex(track=>track.id===current);
- if(index>=0&&index<queue.length-1)next();
- else{
-  $('play').textContent='▶';
-  $('progress').value=1000;
- }
+ if(repeatOn){audio.currentTime=0;audio.play().catch(console.error)}
+ else next();
 };
 audio.onerror=()=>{console.error('Audio element error:',audio.error);say('Ошибка чтения аудио. Проверь MP3-файл.')};
 $('progress').oninput=()=>{if(audio.duration>0)audio.currentTime=$('progress').value/1000*audio.duration};
@@ -958,14 +900,7 @@ $('backupFile').onchange=async event=>{
   const payload=JSON.parse(await file.text());
   if(payload.format!=='MY_MUSIC_BACKUP'||!Array.isArray(payload.tracks))throw new Error('Invalid backup file');
   let restored=0;const idMap={};const existingTracks=await getAll(STORE);const knownHashes=new Map();
-  for(const track of existingTracks){
-    if(!track)continue;
-    let existingHash=track.hash;
-    if(!existingHash&&(track.audioData||track.file)){
-     try{existingHash=await fingerprint(track.audioData||track.file);track.hash=existingHash;await putRecord(STORE,track)}catch(error){console.warn('Could not fingerprint existing track',error)}
-    }
-    if(existingHash)knownHashes.set(existingHash,track);
-   }
+  for(const track of existingTracks){if(track.hash)knownHashes.set(track.hash,track)}
   for(const item of payload.tracks){
    if(typeof item.name!=='string'||typeof item.data!=='string')continue;
    const buffer=base64ToBytes(item.data);const filename=item.fileName||item.name+'.mp3';
