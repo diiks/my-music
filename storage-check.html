@@ -15,6 +15,7 @@
 <div class="card" aria-live="polite">
  <div class="line"><span class="muted">Сайт</span><span class="value" id="origin">—</span></div>
  <div class="line"><span class="muted">Песен в библиотеке</span><span class="value" id="tracks">—</span></div>
+ <div class="line"><span class="muted">Плейлистов</span><span class="value" id="playlists">—</span></div>
  <div class="line"><span class="muted">Размер аудиофайлов</span><span class="value" id="audio">—</span></div>
  <div class="line"><span class="muted">Занято хранилище сайта</span><span class="value" id="usage">—</span></div>
  <div class="line"><span class="muted">Оценка доступной квоты</span><span class="value" id="quota">—</span></div>
@@ -27,14 +28,133 @@
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
-const fmt=n=>{if(!Number.isFinite(n))return 'Недоступно';const u=['Б','КБ','МБ','ГБ','ТБ'];let i=0;while(n>=1024&&i<u.length-1){n/=1024;i++}return (i? n.toFixed(2):Math.round(n))+' '+u[i]};
-function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open('my_music_local_db');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(new Error('База занята другой вкладкой'))})}
-async function run(){ $('origin').textContent=location.origin;$('tracks').textContent='—';$('audio').textContent='—';$('usage').textContent='—';$('quota').textContent='—';$('persist').textContent='—';$('db').textContent='Проверяется…';$('status').textContent='Собираю данные…';
- try{const d=await openDB();if(!d.objectStoreNames.contains('tracks'))throw new Error('Хранилище tracks не найдено');const tx=d.transaction('tracks','readonly'),req=tx.objectStore('tracks').getAll();const rows=await new Promise((resolve,reject)=>{req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error)});let total=0;for(const x of rows){const f=x.file||x.audioData;if(f&&Number.isFinite(f.size))total+=f.size;else if(f&&Number.isFinite(f.byteLength))total+=f.byteLength}d.close();$('tracks').textContent=String(rows.length);$('audio').textContent=fmt(total);$('db').textContent='Работает';$('db').className='value good';
- }catch(e){$('db').textContent=e&&e.message?e.message:'Ошибка';$('db').className='value bad'}
- try{if(navigator.storage&&navigator.storage.estimate){const e=await navigator.storage.estimate();$('usage').textContent=fmt(e.usage);$('quota').textContent=fmt(e.quota);if(e.usageDetails){const bits=Object.entries(e.usageDetails).map(([k,v])=>k+': '+fmt(v)).join(' · ');$('status').textContent=bits||'Данные обновлены.'}else $('status').textContent='Данные обновлены.'}else{$('usage').textContent='API недоступен';$('quota').textContent='API недоступен';$('status').textContent='Safari не предоставил оценку квоты.'}}catch(e){$('usage').textContent='Ошибка';$('quota').textContent='Ошибка';$('status').textContent='Не удалось получить оценку хранилища.'}
- try{if(navigator.storage&&navigator.storage.persisted){const p=await navigator.storage.persisted();$('persist').textContent=p?'Да':'Нет';$('persist').className='value '+(p?'good':'warn')}else{$('persist').textContent='API недоступен';$('persist').className='value muted'}}catch(e){$('persist').textContent='Не удалось проверить'}
+const DB_NAME='my_music_local_db';
+const DB_VERSION=3;
+const STORE='tracks';
+const PLAYLISTS='playlists';
+
+const fmt=n=>{
+ if(!Number.isFinite(n))return 'Недоступно';
+ const u=['Б','КБ','МБ','ГБ','ТБ'];
+ let i=0;
+ while(n>=1024&&i<u.length-1){n/=1024;i++}
+ return (i?n.toFixed(2):Math.round(n))+' '+u[i];
+};
+
+function openDB(){
+ return new Promise((resolve,reject)=>{
+  if(!window.indexedDB){reject(new Error('IndexedDB недоступен'));return}
+  const r=indexedDB.open(DB_NAME,DB_VERSION);
+  r.onupgradeneeded=()=>{
+   const d=r.result;
+   if(!d.objectStoreNames.contains(STORE))d.createObjectStore(STORE,{keyPath:'id'});
+   if(!d.objectStoreNames.contains(PLAYLISTS))d.createObjectStore(PLAYLISTS,{keyPath:'id'});
+  };
+  r.onsuccess=()=>resolve(r.result);
+  r.onerror=()=>reject(r.error||new Error('Не удалось открыть базу'));
+  r.onblocked=()=>reject(new Error('База занята другой вкладкой'));
+ });
+}
+
+function countStore(db,storeName){
+ return new Promise((resolve,reject)=>{
+  if(!db.objectStoreNames.contains(storeName)){resolve(null);return}
+  const tx=db.transaction(storeName,'readonly');
+  const req=tx.objectStore(storeName).getAll();
+  req.onsuccess=()=>resolve(req.result||[]);
+  req.onerror=()=>reject(req.error);
+ });
+}
+
+let running=false;
+async function run(){
+ if(running)return;
+ running=true;
+ const button=$('refresh');
+ button.disabled=true;
+
+ $('origin').textContent=location.origin;
+ $('tracks').textContent='—';
+ $('playlists').textContent='—';
+ $('audio').textContent='—';
+ $('usage').textContent='—';
+ $('quota').textContent='—';
+ $('persist').textContent='—';
+ $('db').textContent='Проверяется…';
+ $('db').className='value';
+ $('status').textContent='Собираю данные…';
+
+ // 1. IndexedDB
+ let db=null;
+ try{
+  db=await openDB();
+  const rows=await countStore(db,STORE)||[];
+  let total=0;
+  for(const x of rows){
+   const f=x.file||x.audioData;
+   if(f&&Number.isFinite(f.size))total+=f.size;
+   else if(f&&Number.isFinite(f.byteLength))total+=f.byteLength;
+  }
+  $('tracks').textContent=String(rows.length);
+  $('audio').textContent=fmt(total);
+  const pls=await countStore(db,PLAYLISTS);
+  $('playlists').textContent=pls===null?'—':String(pls.length);
+  $('db').textContent='Работает';
+  $('db').className='value good';
+ }catch(e){
+  $('db').textContent=e&&e.message?e.message:'Ошибка';
+  $('db').className='value bad';
+ }finally{
+  if(db){try{db.close()}catch(_){}}
  }
- $('refresh').addEventListener('click',run);run();
+
+ // 2. Storage estimate
+ try{
+  if(navigator.storage&&navigator.storage.estimate){
+   const e=await navigator.storage.estimate();
+   $('usage').textContent=fmt(e.usage);
+   $('quota').textContent=fmt(e.quota);
+   if(e.quota>0&&Number.isFinite(e.usage)){
+    const pct=(e.usage/e.quota*100).toFixed(2);
+    if(e.usageDetails){
+     const bits=Object.entries(e.usageDetails).map(([k,v])=>k+': '+fmt(v)).join(' · ');
+     $('status').textContent=bits+' · занято '+pct+'%';
+    }else{
+     $('status').textContent='Занято '+pct+'% от квоты.';
+    }
+   }else{
+    $('status').textContent='Данные обновлены.';
+   }
+  }else{
+   $('usage').textContent='API недоступен';
+   $('quota').textContent='API недоступен';
+   $('status').textContent='Safari не предоставил оценку квоты.';
+  }
+ }catch(e){
+  $('usage').textContent='Ошибка';
+  $('quota').textContent='Ошибка';
+  $('status').textContent='Не удалось получить оценку хранилища.';
+ }
+
+ // 3. Persist
+ try{
+  if(navigator.storage&&navigator.storage.persisted){
+   const p=await navigator.storage.persisted();
+   $('persist').textContent=p?'Да':'Нет';
+   $('persist').className='value '+(p?'good':'warn');
+  }else{
+   $('persist').textContent='API недоступен';
+   $('persist').className='value muted';
+  }
+ }catch(e){
+  $('persist').textContent='Не удалось проверить';
+ }
+
+ button.disabled=false;
+ running=false;
+}
+
+$('refresh').addEventListener('click',run);
+run();
 })();
 </script></body></html>
