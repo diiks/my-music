@@ -91,7 +91,17 @@ button{color:inherit;cursor:pointer}
 .cover-photo{
  position:absolute;inset:0;width:100%;height:100%;
  object-fit:cover;filter:saturate(1.22) contrast(1.08);opacity:.94;
+ transition:transform .6s ease;
 }
+/* Пункт 13: пульсация обложки при воспроизведении */
+body.playing .art{animation:artPulse 2.4s ease-in-out infinite}
+body.playing .cover-photo{transform:scale(1.03)}
+@keyframes artPulse{
+ 0%,100%{box-shadow:inset 0 0 30px #a000ff44,0 0 22px #ff36b544}
+ 50%{box-shadow:inset 0 0 38px #a000ff66,0 0 34px #ff36b566}
+}
+body[data-theme="2"].playing .art{animation:none}
+body[data-theme="3"].playing .art{animation:none}
 .scanlines{
  position:absolute;inset:0;pointer-events:none;z-index:2;
  background:repeating-linear-gradient(to bottom,transparent 0,rgba(0,0,0,.14) 2px,transparent 4px);
@@ -468,7 +478,7 @@ body[data-theme="3"] .toast{background:#fff7f2;color:#713c55;border:1px solid #e
 </nav>
 </main>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" aria-live="polite" role="status"></div>
 <audio id="audio" preload="metadata"></audio>
 
 <script>
@@ -479,8 +489,9 @@ const $=id=>document.getElementById(id);
 const audio=$('audio');
 
 const DB='my_music_local_db';
-const DB_VERSION=3;
-const STORE='tracks';
+const DB_VERSION=4;
+const STORE='tracks';        // метаданные треков (без аудио)
+const AUDIO_STORE='audio';   // аудиоданные отдельно
 const PLAYLISTS='playlists';
 
 let db=null;
@@ -497,6 +508,14 @@ let queueIds=null;
 let page=0;
 let isChangingTrack=false;
 let playGeneration=0;
+
+/* === ПУНКТ 4: Синхронизация прогресса при возврате на вкладку === */
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&audio.duration>0){
+  $('progress').value=audio.currentTime/audio.duration*1000;
+  $('elapsed').textContent=time(audio.currentTime);
+ }
+});
 
 /* ПЕРЕКЛЮЧЕНИЕ ТЕМ */
 const themes=[
@@ -553,17 +572,34 @@ function transactionDone(transaction){
  });
 }
 
+/* === ИСПРАВЛЕНИЕ: openDB с retry при onblocked === */
 function openDB(){
  return new Promise((resolve,reject)=>{
-  const request=indexedDB.open(DB,DB_VERSION);
+  let request;
+  try{
+   request=indexedDB.open(DB,DB_VERSION);
+  }catch(error){
+   reject(error);return;
+  }
   request.onupgradeneeded=()=>{
    const database=request.result;
    if(!database.objectStoreNames.contains(STORE))database.createObjectStore(STORE,{keyPath:'id'});
+   if(!database.objectStoreNames.contains(AUDIO_STORE))database.createObjectStore(AUDIO_STORE,{keyPath:'id'});
    if(!database.objectStoreNames.contains(PLAYLISTS))database.createObjectStore(PLAYLISTS,{keyPath:'id'});
   };
   request.onsuccess=()=>resolve(request.result);
-  request.onerror=()=>reject(request.error);
-  request.onblocked=()=>reject(new Error('Database upgrade blocked'));
+  request.onerror=()=>reject(request.error||new Error('Ошибка открытия базы'));
+  request.onblocked=()=>{
+   // База занята другой вкладкой — подождём и попробуем ещё раз
+   setTimeout(()=>{
+    try{
+     const retry=indexedDB.open(DB,DB_VERSION);
+     retry.onsuccess=()=>resolve(retry.result);
+     retry.onerror=()=>reject(retry.error||new Error('База занята другой вкладкой'));
+     retry.onblocked=()=>reject(new Error('База занята другой вкладкой. Закрой другие вкладки сайта.'));
+    }catch(error){reject(error)}
+   },400);
+  };
  });
 }
 
@@ -572,6 +608,15 @@ function getAll(storeName){
   const transaction=db.transaction(storeName,'readonly');
   const request=transaction.objectStore(storeName).getAll();
   request.onsuccess=()=>resolve(request.result||[]);
+  request.onerror=()=>reject(request.error);
+ });
+}
+
+function getRecord(storeName,id){
+ return new Promise((resolve,reject)=>{
+  const transaction=db.transaction(storeName,'readonly');
+  const request=transaction.objectStore(storeName).get(id);
+  request.onsuccess=()=>resolve(request.result||null);
   request.onerror=()=>reject(request.error);
  });
 }
@@ -617,11 +662,11 @@ async function toArrayBuffer(data){
  throw new Error('Неизвестный формат сохранённого аудио');
 }
 
-function makeBlob(track){
- const data=track.audioData||track.file;
+function makeBlobFromData(data,fileName,mimeType){
  if(!data)throw new Error('Аудиоданные отсутствуют');
- const mime=getMimeType(track.fileName||track.name+'.mp3',track.mimeType||'audio/mpeg');
- return data instanceof Blob?data:new Blob([data],{type:mime});
+ if(data instanceof Blob)return data;
+ const mime=getMimeType(fileName||'track.mp3',mimeType||'audio/mpeg');
+ return new Blob([data],{type:mime});
 }
 
 async function fingerprint(data){
@@ -633,42 +678,60 @@ async function fingerprint(data){
  return `${buffer.byteLength}:${Date.now()}`;
 }
 
-async function migrateOldTracks(){
+/* === ИСПРАВЛЕНИЕ: миграция v3 → v4 (audioData → отдельный store) === */
+async function migrateToV4(){
+ // Проверяем, есть ли ещё треки со встроенным audioData
  const all=await getAll(STORE);
+ let migrated=0;
  for(const track of all){
   if(!track)continue;
-  if(track.audioData instanceof ArrayBuffer||track.audioData instanceof Blob)continue;
-  const oldData=track.audioData||track.file;
-  if(!oldData)continue;
-  try{
-   const buffer=await toArrayBuffer(oldData);
-   track.audioData=buffer;
-   track.fileName=track.fileName||track.name+'.mp3';
-   track.mimeType=getMimeType(track.fileName||'track.mp3',track.mimeType||oldData.type||'audio/mpeg');
-   if(!track.hash)track.hash=await fingerprint(buffer);
-   await putRecord(STORE,track);
-  }catch(error){console.error('Migration failed for track:',track.name,error)}
+  if(track.audioData||track.file){
+   try{
+    const data=track.audioData||track.file;
+    const buffer=await toArrayBuffer(data);
+    const mime=getMimeType(track.fileName||track.name+'.mp3',track.mimeType||'audio/mpeg');
+    // Сохраняем аудио в отдельный store
+    await putRecord(AUDIO_STORE,{id:track.id,data:buffer,mimeType:mime});
+    // Обновляем метаданные (убираем audioData)
+    const meta={...track};
+    delete meta.audioData;
+    delete meta.file;
+    meta.mimeType=mime;
+    meta.fileName=meta.fileName||meta.name+'.mp3';
+    if(!meta.hash)meta.hash=await fingerprint(buffer);
+    await putRecord(STORE,meta);
+    migrated++;
+   }catch(error){
+    console.error('Migration failed for track:',track.name,error);
+   }
+  }
  }
+ if(migrated)console.info('Migrated tracks to v4:',migrated);
 }
 
+/* === ИСПРАВЛЕНИЕ: deduplicateLibrary — только если нужно === */
 async function deduplicateLibrary(){
  const all=await getAll(STORE);
  const seen=new Map();
  const idMap={};
+ let changed=false;
  for(const track of all){
   if(!track)continue;
-  const data=track.audioData||track.file;
-  if(!data)continue;
   let hash=track.hash;
   if(!hash){
-   try{hash=await fingerprint(data)}
-   catch(error){console.warn('Could not calculate track hash:',error);continue}
+   try{
+    const audioRecord=await getRecord(AUDIO_STORE,track.id);
+    const data=audioRecord&&audioRecord.data;
+    if(!data)continue;
+    hash=await fingerprint(data);
+    track.hash=hash;
+    await putRecord(STORE,track);
+    changed=true;
+   }catch(error){console.warn('Could not calculate track hash:',error);continue}
   }
-  track.hash=hash;
   const existing=seen.get(hash);
   if(!existing){
    seen.set(hash,track);
-   await putRecord(STORE,track);
    continue;
   }
   const keep=(Number(track.addedAt)||0)>(Number(existing.addedAt)||0)?track:existing;
@@ -678,6 +741,8 @@ async function deduplicateLibrary(){
   idMap[drop.id]=keep.id;
   await putRecord(STORE,keep);
   await deleteRecord(STORE,drop.id);
+  await deleteRecord(AUDIO_STORE,drop.id);
+  changed=true;
  }
  if(Object.keys(idMap).length){
   const saved=await getAll(PLAYLISTS);
@@ -685,16 +750,19 @@ async function deduplicateLibrary(){
    playlist.trackIds=[...new Set((playlist.trackIds||[]).map(id=>idMap[id]||id))];
    await putRecord(PLAYLISTS,playlist);
   }
+  changed=true;
  }
+ return changed;
 }
 
 function time(seconds){
  return Number.isFinite(seconds)?Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0'):'0:00';
 }
 
+/* === ИСПРАВЛЕНИЕ: refresh читает ТОЛЬКО метаданные (быстро!) === */
 async function refresh(){
  tracks=await getAll(STORE);
- tracks=tracks.filter(track=>track&&(track.audioData||track.file));
+ tracks=tracks.filter(track=>track&&track.id);
  tracks.sort((a,b)=>(Number(b.addedAt)||0)-(Number(a.addedAt)||0)||String(a.name||'').localeCompare(String(b.name||''),'ru'));
  render();
 }
@@ -725,40 +793,116 @@ function releaseAudioURL(){
 function resetPlayer(){
  audio.pause();audio.removeAttribute('src');audio.load();releaseAudioURL();
  current=null;queueIds=null;
+ document.body.classList.remove('playing');
  $('songTitle').textContent='Пока ничего не играет';
  $('songArtist').textContent='Добавь свою первую музыку';
  $('progress').value=0;$('elapsed').textContent='0:00';$('total').textContent='0:00';$('play').textContent='▶';
  render();
 }
+
+/* === ИСПРАВЛЕНИЕ: playTrack читает аудио по требованию + ждёт canplay === */
 async function playTrack(id){
  const track=tracks.find(item=>item.id===id);
  if(!track){say('Не удалось найти трек');return}
  const generation=++playGeneration;
  isChangingTrack=true;
  try{
-  const blob=makeBlob(track);
-  if(!blob.size)throw new Error('Empty audio data');
+  // Читаем аудио из отдельного store
+  const audioRecord=await getRecord(AUDIO_STORE,id);
+  if(!audioRecord||!audioRecord.data){
+   // Fallback: возможно, старый трек с audioData внутри
+   if(track.audioData||track.file){
+    console.warn('Track has inline audioData, migrating on the fly');
+    const buffer=await toArrayBuffer(track.audioData||track.file);
+    const mime=getMimeType(track.fileName||track.name+'.mp3',track.mimeType||'audio/mpeg');
+    await putRecord(AUDIO_STORE,{id,data:buffer,mimeType:mime});
+    const meta={...track};delete meta.audioData;delete meta.file;meta.mimeType=mime;
+    await putRecord(STORE,meta);
+    audioRecord={id,data:buffer,mimeType:mime};
+   }else{
+    throw new Error('Аудиоданные не найдены');
+   }
+  }
   if(generation!==playGeneration)return;
+  const blob=makeBlobFromData(audioRecord.data,track.fileName,audioRecord.mimeType||track.mimeType);
+  if(!blob.size)throw new Error('Пустые аудиоданные');
+  if(generation!==playGeneration)return;
+
   audio.pause();audio.removeAttribute('src');audio.load();releaseAudioURL();
-  current=id;audioURL=URL.createObjectURL(blob);audio.src=audioURL;audio.preload='auto';audio.load();
-  $('songTitle').textContent=track.name;$('songArtist').textContent='MY MUSIC LIBRARY';
+  current=id;
+  audioURL=URL.createObjectURL(blob);
+  audio.src=audioURL;
+  audio.preload='auto';
+  audio.load();
+  $('songTitle').textContent=track.name;
+  $('songArtist').textContent='MY MUSIC LIBRARY';
   $('progress').value=0;$('elapsed').textContent='0:00';$('total').textContent='0:00';
-  render();await audio.play();
+  render();
+
+  // Ждём canplay (с таймаутом), чтобы Safari не падал на play()
+  await new Promise((resolve,reject)=>{
+   let done=false;
+   const timer=setTimeout(()=>{if(!done){done=true;reject(new Error('Таймаут загрузки аудио'))}},8000);
+   const onCanPlay=()=>{if(done)return;done=true;clearTimeout(timer);cleanup();resolve()};
+   const onError=()=>{if(done)return;done=true;clearTimeout(timer);cleanup();reject(new Error('Ошибка декодирования аудио'))};
+   const cleanup=()=>{
+    audio.removeEventListener('canplay',onCanPlay);
+    audio.removeEventListener('error',onError);
+   };
+   audio.addEventListener('canplay',onCanPlay,{once:true});
+   audio.addEventListener('error',onError,{once:true});
+  });
+
+  if(generation!==playGeneration)return;
+  await audio.play();
+  document.body.classList.add('playing');
+
+  // Пункт 8: MediaSession с artwork и позицией
   if('mediaSession'in navigator&&typeof MediaMetadata!=='undefined'){
    try{
-    navigator.mediaSession.metadata=new MediaMetadata({title:track.name,artist:'MY MUSIC',album:'My Library'});
+    navigator.mediaSession.metadata=new MediaMetadata({
+     title:track.name,artist:'MY MUSIC',album:'My Library',
+     artwork:[{src:new URL('./cover.jpg',location.href).href,sizes:'512x512',type:'image/jpeg'}]
+    });
     navigator.mediaSession.setActionHandler('play',()=>audio.play());
     navigator.mediaSession.setActionHandler('pause',()=>audio.pause());
     navigator.mediaSession.setActionHandler('nexttrack',()=>next());
     navigator.mediaSession.setActionHandler('previoustrack',()=>previous());
+    navigator.mediaSession.setActionHandler('seekto',details=>{
+     if(details.seekTime!=null)audio.currentTime=details.seekTime;
+    });
    }catch(error){console.warn('Media Session:',error)}
   }
  }catch(error){
   if(generation!==playGeneration)return;
-  console.error('Playback error:',error);say('Не удалось воспроизвести MP3. Попробуй добавить файл заново.')
+  console.error('Playback error:',error);
+  const msg=error&&error.message?error.message:'неизвестная ошибка';
+  say('Не удалось воспроизвести: '+msg);
+  // Сброс текущего трека, чтобы не висел «битый»
+  if(current===id){
+   current=null;
+   document.body.classList.remove('playing');
+   render();
+  }
  }
- finally{isChangingTrack=false}
+ finally{
+  isChangingTrack=false;
+ }
 }
+
+/* Обновление позиции в MediaSession */
+setInterval(()=>{
+ if('mediaSession'in navigator&&typeof navigator.mediaSession.setPositionState==='function'&&audio.duration>0){
+  try{
+   navigator.mediaSession.setPositionState({
+    duration:audio.duration,
+    playbackRate:audio.playbackRate,
+    position:audio.currentTime
+   });
+  }catch(error){}
+ }
+},1000);
+
 async function next(){
  const queue=queueIds?queueIds.map(id=>tracks.find(track=>track.id===id)).filter(Boolean):tracks;
  if(!queue.length)return;
@@ -800,8 +944,24 @@ $('files').onchange=async event=>{
     const id=crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random();
     const mime=getMimeType(file.name,file.type||'audio/mpeg');
     const audioBlob=file.slice(0,file.size,mime);
-    const record={id,name:file.name.replace(/\.[^.]+$/,''),audioData:audioBlob,fileName:file.name,mimeType:mime,hash,favorite:false,addedAt:latest+valid.length-i};
-    await putRecord(STORE,record);added++;
+    // Сохраняем аудио в отдельный store
+    await putRecord(AUDIO_STORE,{id,data:audioBlob,mimeType:mime});
+    // Сохраняем метаданные в tracks
+    const record={
+     id,
+     name:file.name.replace(/\.[^.]+$/,''),
+     fileName:file.name,
+     mimeType:mime,
+     hash,
+     favorite:false,
+     addedAt:latest+valid.length-i
+    };
+    await putRecord(STORE,record);
+    added++;
+    // Пункт 7: индикатор прогресса
+    if(valid.length>3){
+     say('Импорт '+added+' / '+valid.length+'…');
+    }
    }catch(fileError){
     if(hash)known.delete(hash);
     failed++;console.error('Could not import:',file.name,fileError);
@@ -810,7 +970,7 @@ $('files').onchange=async event=>{
   await refresh();
   let message='Добавлено: '+added;
   if(duplicates)message+=' · повторов: '+duplicates;
-  if(failed)message+=' · ошибок: '+failed+' (возможно, закончилось место в хранилище)';
+  if(failed)message+=' · ошибок: '+failed;
   say(message);
  }catch(error){console.error('Import error:',error);say('Не удалось импортировать файлы. Проверь доступное место в хранилище браузера.')}
  event.target.value='';
@@ -826,6 +986,7 @@ $('list').onclick=async event=>{
    if(!confirm('Удалить трек из библиотеки?'))return;
    if(current===track.id)resetPlayer();
    await deleteRecord(STORE,track.id);
+   await deleteRecord(AUDIO_STORE,track.id);
    for(const playlist of playlists){playlist.trackIds=(playlist.trackIds||[]).filter(id=>id!==track.id);await putRecord(PLAYLISTS,playlist)}
    await refresh();await loadPlaylists();
   }
@@ -843,38 +1004,57 @@ $('favorites').onclick=()=>{
 /* КНОПКИ ПЛЕЕРА */
 $('play').onclick=async()=>{
  if(!current){if(tracks.length)await playTrack(tracks[0].id)}
- else if(audio.paused){try{await audio.play()}catch(error){console.error(error);say('Не удалось воспроизвести')}}
- else audio.pause();
+ else if(audio.paused){try{await audio.play();document.body.classList.add('playing')}catch(error){console.error(error);say('Не удалось воспроизвести')}}
+ else {audio.pause();document.body.classList.remove('playing')}
 };
-audio.onplay=()=>{$('play').textContent='Ⅱ'};
-audio.onpause=()=>{$('play').textContent='▶'};
+audio.onplay=()=>{$('play').textContent='Ⅱ';document.body.classList.add('playing')};
+audio.onpause=()=>{$('play').textContent='▶';document.body.classList.remove('playing')};
 audio.ontimeupdate=()=>{
  if(audio.duration>0){$('progress').value=audio.currentTime/audio.duration*1000;$('elapsed').textContent=time(audio.currentTime)}
 };
 audio.onloadedmetadata=()=>{$('total').textContent=time(audio.duration)};
 audio.onended=()=>{
+ document.body.classList.remove('playing');
  if(repeatOn){audio.currentTime=0;audio.play().catch(console.error)}
  else next();
 };
 audio.onerror=()=>{
  console.error('Audio element error:',audio.error);
+ document.body.classList.remove('playing');
  if(current){current=null;render()}
  say('Ошибка чтения аудио. Проверь MP3-файл.');
 };
 $('progress').oninput=()=>{if(audio.duration>0)audio.currentTime=$('progress').value/1000*audio.duration};
-$('volume').oninput=event=>{audio.volume=Number(event.target.value)};
+$('volume').oninput=event=>{
+ audio.volume=Number(event.target.value);
+ try{localStorage.setItem('my_music_volume',event.target.value)}catch(error){}
+};
+
+/* Пункт 5: восстановление громкости */
+try{
+ const savedVolume=localStorage.getItem('my_music_volume');
+ if(savedVolume!==null){$('volume').value=savedVolume}
+}catch(error){}
 audio.volume=Number($('volume').value);
 
 function toggleShuffle(){
  shuffleOn=!shuffleOn;$('shuffle').classList.toggle('active',shuffleOn);$('shuffleTop').classList.toggle('active',shuffleOn);
+ try{localStorage.setItem('my_music_shuffle',shuffleOn?'1':'0')}catch(error){}
  say(shuffleOn?'Перемешивание включено':'Перемешивание выключено');
 }
 $('shuffle').onclick=toggleShuffle;$('shuffleTop').onclick=toggleShuffle;
 $('prev').onclick=previous;$('next').onclick=next;
 $('repeat').onclick=()=>{
  repeatOn=!repeatOn;$('repeat').classList.toggle('active',repeatOn);
+ try{localStorage.setItem('my_music_repeat',repeatOn?'1':'0')}catch(error){}
  say(repeatOn?'Повтор включён':'Повтор выключен');
 };
+
+/* Пункт 6: восстановление shuffle/repeat */
+try{
+ if(localStorage.getItem('my_music_shuffle')==='1'){shuffleOn=true;$('shuffle').classList.add('active');$('shuffleTop').classList.add('active')}
+ if(localStorage.getItem('my_music_repeat')==='1'){repeatOn=true;$('repeat').classList.add('active')}
+}catch(error){}
 
 /* ЗАЩИТА ХРАНИЛИЩА */
 async function requestPersistentStorage(){
@@ -900,7 +1080,15 @@ $('backup').onclick=async()=>{
  try{
   const saved=[];
   for(const track of tracks){
-   const data=track.audioData||track.file;const buffer=await toArrayBuffer(data);
+   const audioRecord=await getRecord(AUDIO_STORE,track.id);
+   let buffer;
+   if(audioRecord&&audioRecord.data){
+    buffer=await toArrayBuffer(audioRecord.data);
+   }else if(track.audioData||track.file){
+    buffer=await toArrayBuffer(track.audioData||track.file);
+   }else{
+    continue;
+   }
    saved.push({id:track.id,name:track.name,fileName:track.fileName||track.name+'.mp3',favorite:!!track.favorite,addedAt:Number(track.addedAt)||0,type:track.mimeType||'audio/mpeg',hash:track.hash||'',data:bytesToBase64(buffer)});
   }
   const payload={format:'MY_MUSIC_BACKUP',version:4,createdAt:new Date().toISOString(),tracks:saved,playlists};
@@ -928,7 +1116,8 @@ $('backupFile').onchange=async event=>{
    if(existing){id=existing.id;existing.favorite=!!(existing.favorite||item.favorite);await putRecord(STORE,existing)}
    else{
     id=crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random();
-    const record={id,name:item.name,audioData:buffer,fileName:filename,mimeType:mime,hash,favorite:!!item.favorite,addedAt:Number(item.addedAt)||Date.now()+restored};
+    await putRecord(AUDIO_STORE,{id,data:buffer,mimeType:mime});
+    const record={id,name:item.name,fileName:filename,mimeType:mime,hash,favorite:!!item.favorite,addedAt:Number(item.addedAt)||Date.now()+restored};
     await putRecord(STORE,record);knownHashes.set(hash,record);restored++;
    }
    if(item.id)idMap[item.id]=id;
@@ -1051,22 +1240,37 @@ $('deck').addEventListener('touchend',event=>{
 
 /* ЗАПУСК */
 showPage(0);
-async function initialize(){
+
+/* === ИСПРАВЛЕНИЕ: initialize с retry === */
+async function tryInitialize(attempt=0){
  try{
   db=await openDB();
-  await migrateOldTracks();
-  await deduplicateLibrary();
+  await migrateToV4();
+  const changed=await deduplicateLibrary();
   await refresh();
   await loadPlaylists();
   await requestPersistentStorage();
-  console.info('MY MUSIC initialized successfully');
+  console.info('MY MUSIC initialized successfully (attempt '+(attempt+1)+')');
+  return true;
  }catch(error){
-  console.error('Initialization error:',error);
-  $('list').innerHTML='<div class="empty">Не удалось открыть хранилище. Открой сайт по HTTPS в Safari и попробуй обновить страницу.</div>';
-  say('Ошибка запуска музыкальной библиотеки');
+  console.error('Initialization error (attempt '+(attempt+1)+'):',error);
+  if(attempt<2){
+   // Повтор через 600 мс
+   await new Promise(resolve=>setTimeout(resolve,600));
+   return tryInitialize(attempt+1);
+  }
+  return false;
  }
 }
-initialize();
+
+(async()=>{
+ const ok=await tryInitialize();
+ if(!ok){
+  $('list').innerHTML='<div class="empty">Не удалось открыть хранилище.<br>Закрой другие вкладки сайта, обнови страницу или открой сайт в Safari по HTTPS.</div>';
+  say('Ошибка запуска музыкальной библиотеки');
+ }
+})();
+
 if('serviceWorker'in navigator&&location.protocol.startsWith('http')){
  addEventListener('load',()=>{
   navigator.serviceWorker.register('./sw.js').catch(console.error);
